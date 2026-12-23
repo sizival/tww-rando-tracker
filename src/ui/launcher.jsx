@@ -4,6 +4,7 @@ import { Oval } from 'react-loader-spinner';
 import { ToastContainer, toast } from 'react-toastify';
 
 import HEADER_IMAGE from '../images/header.png';
+import Locations from '../services/locations';
 import Permalink from '../services/permalink';
 import TrackerController from '../services/tracker-controller';
 
@@ -57,7 +58,7 @@ export default class Launcher extends React.PureComponent {
           <div className="text">
             This tracker is intended to be used for the
             {' '}
-            <a href="https://github.com/Aelire/wwrando/releases">Random Settings version of TWW Randomizer</a>
+            <a href="https://github.com/sizival/wwrando/releases">Random Settings version of TWW Randomizer</a>
             .
             <br />
             The purpose of this tracker is enable you to alter settings while playing
@@ -140,10 +141,15 @@ export default class Launcher extends React.PureComponent {
   constructor() {
     super();
 
-    this.state = { isLoading: true };
+    this.state = {
+      excludedLocationsError: null,
+      excludedLocationsPermalink: '',
+      isLoading: true,
+    };
 
     this.initialize();
 
+    this.clearExcludedLocations = this.clearExcludedLocations.bind(this);
     this.launchNewTracker = this.launchNewTracker.bind(this);
     this.loadFromFile = this.loadFromFile.bind(this);
     this.loadFromSave = this.loadFromSave.bind(this);
@@ -207,6 +213,27 @@ export default class Launcher extends React.PureComponent {
     }
   }
 
+  loadExcludedLocations(excludedLocationsPermalink) {
+    // The input is the only source of excluded locations, so nothing is excluded if it's invalid
+    let excludedLocations = Locations.mapLocations(() => false);
+    let excludedLocationsError = null;
+
+    if (!_.isEmpty(_.trim(excludedLocationsPermalink))) {
+      try {
+        excludedLocations = Permalink.decodeExcludedLocations(excludedLocationsPermalink);
+      } catch (err) {
+        excludedLocationsError = err.message;
+      }
+    }
+
+    this.setState({ excludedLocationsError, excludedLocationsPermalink });
+    this.setOptionValue(Permalink.OPTIONS.EXCLUDED_LOCATIONS, excludedLocations);
+  }
+
+  clearExcludedLocations() {
+    this.loadExcludedLocations('');
+  }
+
   updateOptions(options) {
     const permalink = Permalink.encode(options);
 
@@ -262,6 +289,44 @@ export default class Launcher extends React.PureComponent {
           />
         </div>
       </div>
+    );
+  }
+
+  excludedLocationsContainer() {
+    const { excludedLocationsError, excludedLocationsPermalink } = this.state;
+
+    const excludedLocations = this.getOptionValue(Permalink.OPTIONS.EXCLUDED_LOCATIONS);
+    const numExcluded = _.sumBy(
+      _.values(excludedLocations),
+      (detailedLocations) => _.size(_.filter(detailedLocations)),
+    );
+
+    return (
+      <fieldset className="excluded-locations">
+        <legend>Excluded Locations</legend>
+        <div className="permalink-container">
+          <div className="permalink-label">Excluded locations permalink:</div>
+          <div className="permalink-input">
+            <input
+              aria-label="Excluded locations permalink"
+              placeholder="Paste a random settings permalink"
+              className="permalink"
+              onChange={(event) => this.loadExcludedLocations(event.target.value)}
+              value={excludedLocationsPermalink}
+            />
+          </div>
+          <button
+            type="button"
+            disabled={_.isEmpty(excludedLocationsPermalink)}
+            onClick={this.clearExcludedLocations}
+          >
+            Clear
+          </button>
+        </div>
+        <div className="excluded-locations-status" role="status">
+          {excludedLocationsError ?? `${numExcluded} ${numExcluded === 1 ? 'location' : 'locations'} excluded`}
+        </div>
+      </fieldset>
     );
   }
 
@@ -521,11 +586,15 @@ export default class Launcher extends React.PureComponent {
   }
 
   launchButtonContainer() {
+    const { excludedLocationsError } = this.state;
+
     return (
       <div className="launcher-button-container">
         <button
           className="launcher-button"
           type="button"
+          // Don't start a tracker without the exclusions that the user tried to add
+          disabled={!_.isNil(excludedLocationsError)}
           onClick={this.launchNewTracker}
         >
           Launch New Tracker
@@ -574,6 +643,7 @@ export default class Launcher extends React.PureComponent {
             {this.progressItemLocationsTable()}
             {this.entranceRandomizerOptionsTable()}
             {this.additionalOptionsTable()}
+            {this.excludedLocationsContainer()}
             {this.launchButtonContainer()}
           </div>
           <div className="attribution">

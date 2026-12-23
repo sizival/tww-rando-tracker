@@ -58,6 +58,48 @@ class Permalink {
     return options;
   }
 
+  // Reads only the excluded locations from a random settings permalink. Options managed by the
+  // selected preset are omitted from these permalinks. This includes all of the progression
+  // options, so the excluded locations directly follow the preset.
+  static decodeExcludedLocations(permalinkString) {
+    let binaryString;
+    let version;
+    let isRandomSettings;
+
+    try {
+      binaryString = BinaryString.fromBase64(_.trim(permalinkString));
+      version = binaryString.popString();
+      binaryString.popString(); // seed name
+      isRandomSettings = binaryString.popBoolean();
+      binaryString.popNumber(this.#RANDOM_SETTINGS_PRESET_BITS);
+    } catch (err) {
+      throw Error('Invalid permalink.');
+    }
+
+    // The version is only used to check that the permalink is from a random settings build of
+    // wwrando, which all have versions starting with "RS" (e.g. "RS2.0.3_974c366"). Checking the
+    // random settings bit is not enough: in other builds, the first bit is a different option
+    // (progression_dungeons), so their permalinks could be misread as random settings permalinks
+    // and silently give the wrong excluded locations.
+    // If wwrando's version.txt ever stops using the "RS" prefix, this check must be updated.
+    if (!_.startsWith(version, 'RS') || !isRandomSettings) {
+      throw Error('This permalink does not use random settings.');
+    }
+
+    const numBitsRemaining = _.size(binaryString.binaryData()) * 8 - binaryString.bitOffset();
+    if (numBitsRemaining < _.size(Locations.readLocationsList())) {
+      // Season Roulette manages the excluded locations, so they are not in the permalink
+      throw Error(
+        "Excluded locations aren't supported for Season Roulette. If you are interested in Season "
+        + 'Roulette support being added, tag sizival in the WWR Racing Discord.',
+      );
+    }
+
+    const options = {};
+    this.#excludedLocationsConfig().decode(binaryString, options);
+    return _.get(options, this.OPTIONS.EXCLUDED_LOCATIONS);
+  }
+
   static encode(options) {
     const binaryString = new BinaryString();
 
@@ -67,6 +109,8 @@ class Permalink {
 
     return binaryString.toBase64();
   }
+
+  static #RANDOM_SETTINGS_PRESET_BITS = 3;
 
   static #CONFIG = [
     this.#stringConfig(this.OPTIONS.VERSION),

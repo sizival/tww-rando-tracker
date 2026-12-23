@@ -55,6 +55,33 @@ body {
     }
   }
 
+  .excluded-locations {
+    color: white;
+
+    .permalink-container {
+      box-sizing: border-box;
+    }
+
+    .permalink {
+      box-sizing: border-box;
+    }
+  }
+
+  .excluded-locations-status {
+    box-sizing: border-box;
+    // Wrap long messages instead of widening the launcher
+    width: 0;
+    min-width: 100%;
+    // Always leave room for two lines so that the page doesn't shift when a long message appears
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.2;
+    min-height: calc(2.4em + 8px);
+    padding: 4px;
+    text-align: center;
+  }
+
   .launcher-button {
     min-width: 200px;
   }
